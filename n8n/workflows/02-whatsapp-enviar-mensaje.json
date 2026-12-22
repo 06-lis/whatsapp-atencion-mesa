@@ -1,0 +1,264 @@
+{
+  "name": "02 - WhatsApp Enviar Mensaje y Gestionar Errores",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "enviar-whatsapp",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "node-send-webhook",
+      "name": "Webhook Envío desde App Web",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [180, 300],
+      "webhookId": "enviar-whatsapp-hook"
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $input.first().json.body || $input.first().json;\nconst esc = (v) => \"'\" + String(v ?? '').replace(/'/g, \"''\") + \"'\";\nconst cleanPhone = (p) => String(p ?? '').replace(/[^0-9]/g, '');\n\nconst destinatario = cleanPhone(body.destinatario);\nconst contenido = String(body.contenido || '').trim();\nconst nombreContacto = String(body.nombre_contacto || ('Cliente ' + destinatario)).trim();\nconst usuarioId = body.usuario_id ? Number(body.usuario_id) : null;\nconst conversacionId = body.conversacion_id ? Number(body.conversacion_id) : null;\nconst remitente = cleanPhone($env.WHATSAPP_BUSINESS_PHONE || '0000000000');\n\nif (!destinatario || !contenido) {\n  throw new Error('Faltan campos obligatorios: destinatario y contenido');\n}\n\nlet sqlInsert;\nif (conversacionId) {\n  sqlInsert = `\nWITH upd_conv AS (\n  UPDATE conversaciones SET ultima_actividad = NOW() WHERE id = ${conversacionId}\n)\nINSERT INTO mensajes (conversacion_id, remitente, destinatario, contenido, direccion, estado_mensaje, usuario_id, fecha_hora)\nVALUES (${conversacionId}, ${esc(remitente)}, ${esc(destinatario)}, ${esc(contenido)}, 'saliente', 'Pendiente', ${usuarioId || 'NULL'}, NOW())\nRETURNING id AS mensaje_id, conversacion_id;\n`;\n} else {\n  sqlInsert = `\nWITH upsert_contacto AS (\n  INSERT INTO contactos (nombre, telefono)\n  VALUES (${esc(nombreContacto)}, ${esc(destinatario)})\n  ON CONFLICT (telefono) DO UPDATE SET nombre = COALESCE(NULLIF(contactos.nombre, ''), EXCLUDED.nombre)\n  RETURNING id\n),\nexisting_conv AS (\n  SELECT id FROM conversaciones\n  WHERE contacto_id = (SELECT id FROM upsert_contacto)\n    AND estado_atencion IN ('Pendiente', 'En atención')\n  ORDER BY id DESC\n  LIMIT 1\n),\nnew_conv AS (\n  INSERT INTO conversaciones (contacto_id, estado_atencion, agente_asignado_id, fecha_inicio, ultima_actividad)\n  SELECT (SELECT id FROM upsert_contacto), 'En atención', ${usuarioId || 'NULL'}, NOW(), NOW()\n  WHERE NOT EXISTS (SELECT 1 FROM existing_conv)\n  RETURNING id\n),\ntarget_conv AS (\n  SELECT id FROM existing_conv\n  UNION ALL\n  SELECT id FROM new_conv\n),\nlog_estado AS (\n  INSERT INTO historial_estados (conversacion_id, estado_anterior, estado_nuevo, usuario_id, observacion, fecha_hora)\n  SELECT id, NULL, 'En atención', ${usuarioId || 'NULL'}, 'Conversación iniciada desde módulo de envío', NOW()\n  FROM new_conv\n)\nINSERT INTO mensajes (conversacion_id, remitente, destinatario, contenido, direccion, estado_mensaje, usuario_id, fecha_hora)\nSELECT (SELECT id FROM target_conv), ${esc(remitente)}, ${esc(destinatario)}, ${esc(contenido)}, 'saliente', 'Pendiente', ${usuarioId || 'NULL'}, NOW()\nRETURNING id AS mensaje_id, conversacion_id;\n`;\n}\n\nreturn [{\n  json: {\n    destinatario,\n    remitente,\n    contenido,\n    usuarioId,\n    sqlInsert,\n    apiUrl: `https://graph.facebook.com/${$env.WHATSAPP_API_VERSION || 'v21.0'}/${$env.WHATSAPP_PHONE_NUMBER_ID}/messages`,\n    accessToken: $env.WHATSAPP_ACCESS_TOKEN\n  }\n}];"
+      },
+      "id": "node-prepare-send",
+      "name": "Preparar Registro Pendiente",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [420, 300]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "={{ $json.sqlInsert }}",
+        "options": {}
+      },
+      "id": "node-pg-insert-pending",
+      "name": "Registrar Mensaje Pendiente en BD",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [660, 300],
+      "credentials": {
+        "postgres": {
+          "id": "postgres-mesa-cred",
+          "name": "PostgreSQL Mesa"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Preparar Registro Pendiente').first().json.apiUrl }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ 'Bearer ' + $('Preparar Registro Pendiente').first().json.accessToken }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ messaging_product: 'whatsapp', recipient_type: 'individual', to: $('Preparar Registro Pendiente').first().json.destinatario, type: 'text', text: { preview_url: false, body: $('Preparar Registro Pendiente').first().json.contenido } }) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "node-http-meta",
+      "name": "Enviar por WhatsApp Cloud API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [900, 300],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const resp = $input.first().json;\nconst dbRow = $('Registrar Mensaje Pendiente en BD').first().json;\nconst wamid = resp.messages?.[0]?.id || null;\nconst esc = (v) => \"'\" + String(v ?? '').replace(/'/g, \"''\") + \"'\";\n\nconst sql = `\nUPDATE mensajes\nSET estado_mensaje = 'Enviado',\n    whatsapp_message_id = ${wamid ? esc(wamid) : 'NULL'},\n    error_detalle = NULL\nWHERE id = ${Number(dbRow.mensaje_id)}\nRETURNING id, conversacion_id, estado_mensaje, whatsapp_message_id, fecha_hora;\n`;\n\nreturn [{ json: { ok: true, mensaje_id: dbRow.mensaje_id, conversacion_id: dbRow.conversacion_id, whatsapp_message_id: wamid, estado_mensaje: 'Enviado', sql } }];"
+      },
+      "id": "node-prep-ok",
+      "name": "Preparar Actualización Enviado",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1160, 200]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "={{ $json.sql }}",
+        "options": {}
+      },
+      "id": "node-pg-ok",
+      "name": "Actualizar Estado a Enviado",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [1400, 200],
+      "credentials": {
+        "postgres": {
+          "id": "postgres-mesa-cred",
+          "name": "PostgreSQL Mesa"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: true, mensaje_id: $json.id, conversacion_id: $json.conversacion_id, estado_mensaje: $json.estado_mensaje, whatsapp_message_id: $json.whatsapp_message_id, fecha_hora: $json.fecha_hora }) }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "node-resp-ok",
+      "name": "Responder Éxito a App Web",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1640, 200]
+    },
+    {
+      "parameters": {
+        "jsCode": "const err = $input.first().json;\nconst dbRow = $('Registrar Mensaje Pendiente en BD').first().json;\nconst esc = (v) => \"'\" + String(v ?? '').replace(/'/g, \"''\") + \"'\";\n\nconst detalle = err.error?.message || err.message || JSON.stringify(err).slice(0, 400);\nconst sql = `\nUPDATE mensajes\nSET estado_mensaje = 'Fallido',\n    error_detalle = ${esc(detalle)}\nWHERE id = ${Number(dbRow.mensaje_id)}\nRETURNING id, conversacion_id, estado_mensaje, error_detalle, fecha_hora;\n`;\n\nreturn [{ json: { ok: false, mensaje_id: dbRow.mensaje_id, conversacion_id: dbRow.conversacion_id, estado_mensaje: 'Fallido', error: detalle, sql } }];"
+      },
+      "id": "node-prep-err",
+      "name": "Capturar Error de Meta API",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1160, 420]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "={{ $json.sql }}",
+        "options": {}
+      },
+      "id": "node-pg-err",
+      "name": "Actualizar Estado a Fallido",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [1400, 420],
+      "credentials": {
+        "postgres": {
+          "id": "postgres-mesa-cred",
+          "name": "PostgreSQL Mesa"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: false, mensaje_id: $json.id, conversacion_id: $json.conversacion_id, estado_mensaje: 'Fallido', error: $json.error_detalle }) }}",
+        "options": {
+          "responseCode": 502
+        }
+      },
+      "id": "node-resp-err",
+      "name": "Responder Error a App Web",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1640, 420]
+    }
+  ],
+  "connections": {
+    "Webhook Envío desde App Web": {
+      "main": [
+        [
+          {
+            "node": "Preparar Registro Pendiente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar Registro Pendiente": {
+      "main": [
+        [
+          {
+            "node": "Registrar Mensaje Pendiente en BD",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar Mensaje Pendiente en BD": {
+      "main": [
+        [
+          {
+            "node": "Enviar por WhatsApp Cloud API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enviar por WhatsApp Cloud API": {
+      "main": [
+        [
+          {
+            "node": "Preparar Actualización Enviado",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Capturar Error de Meta API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar Actualización Enviado": {
+      "main": [
+        [
+          {
+            "node": "Actualizar Estado a Enviado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Actualizar Estado a Enviado": {
+      "main": [
+        [
+          {
+            "node": "Responder Éxito a App Web",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Capturar Error de Meta API": {
+      "main": [
+        [
+          {
+            "node": "Actualizar Estado a Fallido",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Actualizar Estado a Fallido": {
+      "main": [
+        [
+          {
+            "node": "Responder Error a App Web",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "mesa-wf-02-v1"
+}

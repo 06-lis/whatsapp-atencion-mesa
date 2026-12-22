@@ -1,0 +1,155 @@
+{
+  "name": "01 - WhatsApp Webhook Recepción y Estados",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "whatsapp-meta",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "node-webhook-get",
+      "name": "Webhook Meta Verificación (GET)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [220, 140],
+      "webhookId": "whatsapp-meta-verify"
+    },
+    {
+      "parameters": {
+        "jsCode": "const query = $input.first().json.query || {};\nconst mode = query['hub.mode'];\nconst token = query['hub.verify_token'];\nconst challenge = query['hub.challenge'] || '';\nconst expectedToken = $env.WHATSAPP_VERIFY_TOKEN || 'mi_token_verificacion_mesa_2026';\n\nif (mode === 'subscribe' && token === expectedToken) {\n  return [{ json: { statusCode: 200, body: String(challenge) } }];\n}\nreturn [{ json: { statusCode: 403, body: 'Token de verificación inválido' } }];"
+      },
+      "id": "node-verify-code",
+      "name": "Validar Verify Token",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [480, 140]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.body }}",
+        "options": {
+          "responseCode": "={{ $json.statusCode }}"
+        }
+      },
+      "id": "node-verify-respond",
+      "name": "Responder Challenge a Meta",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [740, 140]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "whatsapp-meta",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "node-webhook-post",
+      "name": "Webhook Meta Eventos (POST)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [220, 400],
+      "webhookId": "whatsapp-meta-events"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\"status\":\"received\"}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "node-post-ack",
+      "name": "Responder 200 OK a Meta",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $input.first().json.body || $input.first().json;\nconst entries = body.entry || [];\nconst results = [];\n\nconst esc = (v) => \"'\" + String(v ?? '').replace(/'/g, \"''\") + \"'\";\nconst cleanPhone = (p) => String(p ?? '').replace(/[^0-9]/g, '');\n\nconst statusMap = {\n  sent: 'Enviado',\n  delivered: 'Entregado',\n  read: 'Leído',\n  failed: 'Fallido'\n};\n\nfor (const entry of entries) {\n  for (const change of (entry.changes || [])) {\n    const value = change.value || {};\n    const businessPhone = cleanPhone(value.metadata?.display_phone_number || $env.WHATSAPP_BUSINESS_PHONE || '0000000000');\n\n    // 1. Mensajes entrantes\n    if (Array.isArray(value.messages) && value.messages.length > 0) {\n      const contacts = value.contacts || [];\n      for (const msg of value.messages) {\n        const fromPhone = cleanPhone(msg.from);\n        const contactObj = contacts.find(c => cleanPhone(c.wa_id) === fromPhone) || contacts[0];\n        const contactName = contactObj?.profile?.name || ('Cliente ' + fromPhone);\n\n        let contenido = '';\n        if (msg.type === 'text') contenido = msg.text?.body || '';\n        else if (msg.type === 'button') contenido = msg.button?.text || '[Botón]';\n        else if (msg.type === 'interactive') contenido = msg.interactive?.button_reply?.title || msg.interactive?.list_reply?.title || '[Interactivo]';\n        else contenido = '[' + (msg.type || 'multimedia') + '] ' + (msg[msg.type]?.caption || '');\n\n        const wamid = msg.id || ('in_' + Date.now());\n        const ts = msg.timestamp ? new Date(Number(msg.timestamp) * 1000).toISOString() : new Date().toISOString();\n\n        const sql = `\nWITH upsert_contacto AS (\n  INSERT INTO contactos (nombre, telefono)\n  VALUES (${esc(contactName)}, ${esc(fromPhone)})\n  ON CONFLICT (telefono) DO UPDATE SET nombre = EXCLUDED.nombre\n  RETURNING id\n),\nexisting_conv AS (\n  SELECT id FROM conversaciones\n  WHERE contacto_id = (SELECT id FROM upsert_contacto)\n    AND estado_atencion IN ('Pendiente', 'En atención')\n  ORDER BY id DESC\n  LIMIT 1\n),\nnew_conv AS (\n  INSERT INTO conversaciones (contacto_id, estado_atencion, fecha_inicio, ultima_actividad)\n  SELECT (SELECT id FROM upsert_contacto), 'Pendiente', ${esc(ts)}::timestamptz, ${esc(ts)}::timestamptz\n  WHERE NOT EXISTS (SELECT 1 FROM existing_conv)\n  RETURNING id\n),\ntarget_conv AS (\n  SELECT id FROM existing_conv\n  UNION ALL\n  SELECT id FROM new_conv\n),\nlog_estado AS (\n  INSERT INTO historial_estados (conversacion_id, estado_anterior, estado_nuevo, observacion, fecha_hora)\n  SELECT id, NULL, 'Pendiente', 'Nueva conversación iniciada por cliente vía WhatsApp', ${esc(ts)}::timestamptz\n  FROM new_conv\n),\nupd_conv AS (\n  UPDATE conversaciones SET ultima_actividad = ${esc(ts)}::timestamptz\n  WHERE id = (SELECT id FROM target_conv)\n)\nINSERT INTO mensajes (conversacion_id, remitente, destinatario, contenido, direccion, estado_mensaje, whatsapp_message_id, fecha_hora)\nSELECT (SELECT id FROM target_conv), ${esc(fromPhone)}, ${esc(businessPhone)}, ${esc(contenido)}, 'entrante', 'Entregado', ${esc(wamid)}, ${esc(ts)}::timestamptz\nON CONFLICT (whatsapp_message_id) DO NOTHING\nRETURNING id, conversacion_id, direccion, estado_mensaje;\n`;\n\n        results.push({ json: { tipo: 'mensaje_entrante', fromPhone, businessPhone, contenido, wamid, sql } });\n      }\n    }\n\n    // 2. Actualizaciones de estado de entrega (sent, delivered, read, failed)\n    if (Array.isArray(value.statuses) && value.statuses.length > 0) {\n      for (const st of value.statuses) {\n        const mapped = statusMap[st.status];\n        if (!mapped || !st.id) continue;\n        const errorMsg = (st.errors && st.errors.length > 0)\n          ? (st.errors[0].title + ': ' + (st.errors[0].message || st.errors[0].error_data?.details || ''))\n          : null;\n\n        const errorSql = errorMsg ? esc(errorMsg) : 'error_detalle';\n        const sql = `\nUPDATE mensajes\nSET estado_mensaje = CASE\n    WHEN estado_mensaje = 'Leído' AND ${esc(mapped)} IN ('Enviado', 'Entregado') THEN 'Leído'\n    WHEN estado_mensaje = 'Entregado' AND ${esc(mapped)} = 'Enviado' THEN 'Entregado'\n    ELSE ${esc(mapped)}\n  END,\n  error_detalle = ${errorSql}\nWHERE whatsapp_message_id = ${esc(st.id)}\nRETURNING id, whatsapp_message_id, estado_mensaje;\n`;\n        results.push({ json: { tipo: 'estado_mensaje', wamid: st.id, estado: mapped, sql } });\n      }\n    }\n  }\n}\n\nreturn results;"
+      },
+      "id": "node-parse-meta",
+      "name": "Procesar Payload de Meta",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [480, 480]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "={{ $json.sql }}",
+        "options": {}
+      },
+      "id": "node-pg-exec",
+      "name": "Guardar / Actualizar en PostgreSQL",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [760, 480],
+      "credentials": {
+        "postgres": {
+          "id": "postgres-mesa-cred",
+          "name": "PostgreSQL Mesa"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Webhook Meta Verificación (GET)": {
+      "main": [
+        [
+          {
+            "node": "Validar Verify Token",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar Verify Token": {
+      "main": [
+        [
+          {
+            "node": "Responder Challenge a Meta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook Meta Eventos (POST)": {
+      "main": [
+        [
+          {
+            "node": "Responder 200 OK a Meta",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Procesar Payload de Meta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Procesar Payload de Meta": {
+      "main": [
+        [
+          {
+            "node": "Guardar / Actualizar en PostgreSQL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "mesa-wf-01-v1"
+}

@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WhatsApp Atención al Cliente — CRM</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <!-- PANTALLA DE LOGIN -->
+  <div id="login-screen" class="login-screen">
+    <div class="login-card">
+      <div class="login-logo">WA</div>
+      <h1>Gestión de Atención WhatsApp</h1>
+      <p class="login-subtitle">Sistema Web integrado con WhatsApp Business Cloud API y n8n</p>
+      <form id="login-form">
+        <label>Correo electrónico
+          <input type="email" id="login-email" value="agente@sistema.local" required />
+        </label>
+        <label>Contraseña
+          <input type="password" id="login-password" value="admin123" required />
+        </label>
+        <div id="login-error" class="alert-error hidden"></div>
+        <button type="submit" class="btn-primary full-width">Iniciar sesión</button>
+      </form>
+      <div class="login-hint">
+        <strong>Usuarios demo:</strong><br/>
+        <code>agente@sistema.local</code> / <code>admin123</code><br/>
+        <code>admin@sistema.local</code> / <code>admin123</code>
+      </div>
+    </div>
+  </div>
+
+  <!-- APLICACIÓN PRINCIPAL -->
+  <div id="app-screen" class="app-shell hidden">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-icon">WA</div>
+        <div>
+          <div class="brand-title">WhatsApp CRM</div>
+          <div class="brand-sub">Cloud API + n8n</div>
+        </div>
+      </div>
+
+      <nav class="nav-menu">
+        <button class="nav-item active" data-view="dashboard">
+          Dashboard
+        </button>
+        <button class="nav-item" data-view="conversaciones">
+          Conversaciones
+          <span id="nav-badge-pendientes" class="nav-badge hidden">0</span>
+        </button>
+        <button class="nav-item" data-view="enviar">
+          Enviar Mensaje
+        </button>
+        <button class="nav-item" data-view="atencion">
+          Atención al Cliente
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="user-info">
+          <div id="user-name" class="user-name">Agente</div>
+          <div id="user-role" class="user-role">agente</div>
+        </div>
+        <button id="btn-logout" class="btn-ghost btn-sm">Salir</button>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <!-- VISTA 1: DASHBOARD -->
+      <section id="view-dashboard" class="view active">
+        <header class="view-header">
+          <div>
+            <h2>Dashboard de Operaciones</h2>
+            <p>Resumen en tiempo real de mensajería y estados de atención al cliente</p>
+          </div>
+          <button id="btn-refresh-dashboard" class="btn-secondary">Actualizar</button>
+        </header>
+
+        <div class="kpi-grid">
+          <div class="kpi-card kpi-blue">
+            <div class="kpi-label">Mensajes Enviados</div>
+            <div id="kpi-enviados" class="kpi-value">0</div>
+            <div class="kpi-foot">Salientes vía Cloud API</div>
+          </div>
+          <div class="kpi-card kpi-teal">
+            <div class="kpi-label">Mensajes Recibidos</div>
+            <div id="kpi-recibidos" class="kpi-value">0</div>
+            <div class="kpi-foot">Entrantes vía Webhook n8n</div>
+          </div>
+          <div class="kpi-card kpi-amber">
+            <div class="kpi-label">Consultas Pendientes</div>
+            <div id="kpi-pendientes" class="kpi-value">0</div>
+            <div class="kpi-foot">Sin atención iniciada</div>
+          </div>
+          <div class="kpi-card kpi-indigo">
+            <div class="kpi-label">En Atención</div>
+            <div id="kpi-en-atencion" class="kpi-value">0</div>
+            <div class="kpi-foot">Siendo gestionadas</div>
+          </div>
+          <div class="kpi-card kpi-green">
+            <div class="kpi-label">Consultas Atendidas</div>
+            <div id="kpi-atendidas" class="kpi-value">0</div>
+            <div class="kpi-foot">Respondidas y cerradas</div>
+          </div>
+        </div>
+
+        <div class="dashboard-panels">
+          <div class="card">
+            <h3>Estados Técnicos de Mensajes (WhatsApp)</h3>
+            <div class="tech-states-grid">
+              <div class="tech-pill"><span>Pendiente</span><strong id="tech-Pendiente">0</strong></div>
+              <div class="tech-pill"><span>✓ Enviado</span><strong id="tech-Enviado">0</strong></div>
+              <div class="tech-pill"><span>✓✓ Entregado</span><strong id="tech-Entregado">0</strong></div>
+              <div class="tech-pill tech-read"><span>✓✓ Leído</span><strong id="tech-Leído">0</strong></div>
+              <div class="tech-pill tech-fail"><span>✕ Fallido</span><strong id="tech-Fallido">0</strong></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>Últimos Cambios de Estado de Atención</h3>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Fecha / Hora</th>
+                    <th>Contacto</th>
+                    <th>Transición</th>
+                    <th>Responsable</th>
+                  </tr>
+                </thead>
+                <tbody id="dashboard-history-body">
+                  <tr><td colspan="4" class="empty-cell">Sin movimientos aún</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VISTA 2: CONVERSACIONES (CHAT) -->
+      <section id="view-conversaciones" class="view">
+        <div class="chat-layout">
+          <div class="chat-list-panel">
+            <div class="chat-list-header">
+              <h3>Conversaciones</h3>
+              <input type="text" id="chat-search" placeholder="Buscar nombre o teléfono..." />
+              <div class="filter-pills">
+                <button class="pill active" data-estado="">Todas</button>
+                <button class="pill" data-estado="Pendiente">Pendiente</button>
+                <button class="pill" data-estado="En atención">En atención</button>
+                <button class="pill" data-estado="Atendido">Atendido</button>
+              </div>
+            </div>
+            <div id="chat-list" class="chat-list"></div>
+          </div>
+
+          <div class="chat-detail-panel">
+            <div id="chat-empty" class="chat-empty">
+              <h3>Selecciona una conversación</h3>
+              <p>Aquí podrás ver el historial de mensajes, responder al cliente y controlar el estado de atención.</p>
+            </div>
+
+            <div id="chat-active" class="chat-active hidden">
+              <div class="chat-topbar">
+                <div>
+                  <div id="chat-contact-name" class="chat-contact-name">Contacto</div>
+                  <div id="chat-contact-meta" class="chat-contact-meta">+591...</div>
+                </div>
+                <div class="chat-status-controls">
+                  <span id="chat-current-badge" class="badge">Pendiente</span>
+                  <button class="btn-state btn-state-amber" data-set-state="Pendiente">Pendiente</button>
+                  <button class="btn-state btn-state-blue" data-set-state="En atención">En atención</button>
+                  <button class="btn-state btn-state-green" data-set-state="Atendido">Atendido</button>
+                  <button id="btn-toggle-history" class="btn-ghost btn-sm">Historial</button>
+                </div>
+              </div>
+
+              <div class="chat-body-wrap">
+                <div id="chat-messages" class="chat-messages"></div>
+                <aside id="chat-history-drawer" class="history-drawer hidden">
+                  <h4>Historial de Estados</h4>
+                  <div id="chat-history-list" class="history-list"></div>
+                </aside>
+              </div>
+
+              <form id="chat-reply-form" class="chat-composer">
+                <input type="text" id="chat-reply-input" placeholder="Escribe una respuesta para enviar por WhatsApp..." autocomplete="off" required />
+                <button type="submit" id="chat-reply-btn" class="btn-primary">Enviar</button>
+              </form>
+              <div id="chat-reply-feedback" class="composer-feedback hidden"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VISTA 3: ENVIAR MENSAJE -->
+      <section id="view-enviar" class="view">
+        <header class="view-header">
+          <div>
+            <h2>Módulo de Envío de Mensajes</h2>
+            <p>Envía un mensaje directo a cualquier número autorizado mediante n8n y WhatsApp Cloud API</p>
+          </div>
+        </header>
+
+        <div class="send-grid">
+          <div class="card">
+            <h3>Nuevo Mensaje</h3>
+            <form id="send-message-form" class="form-stack">
+              <label>Seleccionar contacto registrado (opcional)
+                <select id="send-contact-select">
+                  <option value="">-- Ingresar número manualmente --</option>
+                </select>
+              </label>
+              <label>Número de destino (con código de país, sin +)
+                <input type="text" id="send-phone" placeholder="Ej: 59170000000" required />
+              </label>
+              <label>Nombre del contacto (si es nuevo)
+                <input type="text" id="send-name" placeholder="Ej: Juan Pérez" />
+              </label>
+              <label>Mensaje
+                <textarea id="send-content" rows="4" placeholder="Redacta tu mensaje..." required></textarea>
+              </label>
+              <button type="submit" id="send-submit-btn" class="btn-primary">Enviar por WhatsApp</button>
+              <div id="send-result-box" class="result-box hidden"></div>
+            </form>
+          </div>
+
+          <div class="card">
+            <h3>Últimos Envíos Registrados</h3>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Fecha / Hora</th>
+                    <th>Destinatario</th>
+                    <th>Mensaje</th>
+                    <th>Estado Técnico</th>
+                  </tr>
+                </thead>
+                <tbody id="sent-log-body">
+                  <tr><td colspan="4" class="empty-cell">Sin envíos registrados</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VISTA 4: ATENCIÓN AL CLIENTE -->
+      <section id="view-atencion" class="view">
+        <header class="view-header">
+          <div>
+            <h2>Módulo de Atención al Cliente</h2>
+            <p>Control administrativo de consultas pendientes, en atención y atendidas</p>
+          </div>
+          <div class="filter-pills" id="atencion-filters">
+            <button class="pill active" data-at-estado="">Todas</button>
+            <button class="pill" data-at-estado="Pendiente">Pendientes</button>
+            <button class="pill" data-at-estado="En atención">En atención</button>
+            <button class="pill" data-at-estado="Atendido">Atendidas</button>
+          </div>
+        </header>
+
+        <div class="card">
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Contacto</th>
+                  <th>Estado Atención</th>
+                  <th>Agente</th>
+                  <th>Inicio / Cierre</th>
+                  <th>Msgs</th>
+                  <th>Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="atencion-table-body">
+                <tr><td colspan="7" class="empty-cell">Cargando consultas...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

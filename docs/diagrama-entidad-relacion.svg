@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 680" width="1120" height="680" font-family="Segoe UI, Arial, sans-serif">
+  <defs>
+    <filter id="shadow" x="-4%" y="-4%" width="108%" height="108%">
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#0f172a" flood-opacity="0.10"/>
+    </filter>
+  </defs>
+
+  <rect width="1120" height="680" fill="#f8fafc"/>
+  <text x="560" y="38" text-anchor="middle" font-size="22" font-weight="700" fill="#0f172a">Modelo Entidad-Relación (PostgreSQL 16)</text>
+  <text x="560" y="60" text-anchor="middle" font-size="13" fill="#64748b">Sistema Web de Gestión de Mensajes y Atención al Cliente — WhatsApp Cloud API + n8n</text>
+
+  <!-- RELACIONES (LÍNEAS) -->
+  <!-- contactos (1) -> conversaciones (N) -->
+  <line x1="300" y1="165" x2="420" y2="165" stroke="#475569" stroke-width="2.2"/>
+  <text x="312" y="156" font-size="12" font-weight="700" fill="#0f172a">1</text>
+  <text x="400" y="156" font-size="12" font-weight="700" fill="#0f172a">N</text>
+
+  <!-- usuarios (1) -> conversaciones (N) -->
+  <line x1="700" y1="165" x2="820" y2="165" stroke="#475569" stroke-width="2.2"/>
+  <text x="712" y="156" font-size="12" font-weight="700" fill="#0f172a">N</text>
+  <text x="802" y="156" font-size="12" font-weight="700" fill="#0f172a">1</text>
+
+  <!-- conversaciones (1) -> mensajes (N) -->
+  <path d="M 490 295 L 490 345 L 285 345 L 285 385" fill="none" stroke="#475569" stroke-width="2.2"/>
+  <text x="498" y="315" font-size="12" font-weight="700" fill="#0f172a">1</text>
+  <text x="293" y="376" font-size="12" font-weight="700" fill="#0f172a">N</text>
+
+  <!-- conversaciones (1) -> historial_estados (N) -->
+  <path d="M 630 295 L 630 345 L 775 345 L 775 385" fill="none" stroke="#475569" stroke-width="2.2"/>
+  <text x="638" y="315" font-size="12" font-weight="700" fill="#0f172a">1</text>
+  <text x="783" y="376" font-size="12" font-weight="700" fill="#0f172a">N</text>
+
+  <!-- usuarios (1) -> historial_estados (N) -->
+  <path d="M 960 285 L 960 445 L 930 445" fill="none" stroke="#64748b" stroke-width="1.8" stroke-dasharray="5,4"/>
+  <text x="968" y="305" font-size="12" font-weight="700" fill="#475569">1</text>
+  <text x="938" y="438" font-size="12" font-weight="700" fill="#475569">N</text>
+
+  <!-- usuarios (1) -> mensajes (N) -->
+  <path d="M 885 285 L 885 322 L 560 322 L 560 465 L 470 465" fill="none" stroke="#64748b" stroke-width="1.8" stroke-dasharray="5,4"/>
+  <text x="893" y="305" font-size="12" font-weight="700" fill="#475569">1</text>
+  <text x="478" y="458" font-size="12" font-weight="700" fill="#475569">N</text>
+
+  <!-- TABLA 1: contactos -->
+  <g filter="url(#shadow)">
+    <rect x="40" y="95" width="260" height="150" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <path d="M40 105 Q40 95 50 95 L290 95 Q300 95 300 105 L300 132 L40 132 Z" fill="#0f766e"/>
+    <text x="170" y="119" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">contactos</text>
+    <text x="55" y="156" font-size="12.5" font-weight="700" fill="#0f172a">PK  id : SERIAL</text>
+    <text x="55" y="180" font-size="12.5" fill="#334155">    nombre : VARCHAR(150)</text>
+    <text x="55" y="204" font-size="12.5" fill="#0f766e" font-weight="600">UK  telefono : VARCHAR(30)</text>
+    <text x="55" y="228" font-size="12.5" fill="#334155">    fecha_registro : TIMESTAMPTZ</text>
+  </g>
+
+  <!-- TABLA 2: conversaciones -->
+  <g filter="url(#shadow)">
+    <rect x="420" y="95" width="280" height="200" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <path d="M420 105 Q420 95 430 95 L690 95 Q700 95 700 105 L700 132 L420 132 Z" fill="#1d4ed8"/>
+    <text x="560" y="119" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">conversaciones</text>
+    <text x="435" y="156" font-size="12.5" font-weight="700" fill="#0f172a">PK  id : SERIAL</text>
+    <text x="435" y="179" font-size="12.5" fill="#1d4ed8" font-weight="600">FK  contacto_id : INT</text>
+    <text x="435" y="202" font-size="12.5" fill="#334155">    estado_atencion : VARCHAR(20)</text>
+    <text x="435" y="225" font-size="12.5" fill="#1d4ed8" font-weight="600">FK  agente_asignado_id : INT</text>
+    <text x="435" y="248" font-size="12.5" fill="#334155">    fecha_inicio : TIMESTAMPTZ</text>
+    <text x="435" y="271" font-size="12.5" fill="#334155">    fecha_cierre : TIMESTAMPTZ</text>
+    <text x="435" y="290" font-size="11" fill="#64748b">    (Pendiente | En atención | Atendido)</text>
+  </g>
+
+  <!-- TABLA 3: usuarios -->
+  <g filter="url(#shadow)">
+    <rect x="820" y="95" width="260" height="190" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <path d="M820 105 Q820 95 830 95 L1070 95 Q1080 95 1080 105 L1080 132 L820 132 Z" fill="#334155"/>
+    <text x="950" y="119" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">usuarios</text>
+    <text x="835" y="156" font-size="12.5" font-weight="700" fill="#0f172a">PK  id : SERIAL</text>
+    <text x="835" y="179" font-size="12.5" fill="#334155">    nombre : VARCHAR(120)</text>
+    <text x="835" y="202" font-size="12.5" fill="#0f766e" font-weight="600">UK  email : VARCHAR(150)</text>
+    <text x="835" y="225" font-size="12.5" fill="#334155">    password_hash : VARCHAR(255)</text>
+    <text x="835" y="248" font-size="12.5" fill="#334155">    rol : VARCHAR(30) (admin|agente)</text>
+    <text x="835" y="271" font-size="12.5" fill="#334155">    activo : BOOLEAN</text>
+  </g>
+
+  <!-- TABLA 4: mensajes -->
+  <g filter="url(#shadow)">
+    <rect x="110" y="385" width="360" height="265" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <path d="M110 395 Q110 385 120 385 L460 385 Q470 385 470 395 L470 422 L110 422 Z" fill="#059669"/>
+    <text x="290" y="409" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">mensajes</text>
+    <text x="125" y="445" font-size="12.5" font-weight="700" fill="#0f172a">PK  id : SERIAL</text>
+    <text x="125" y="467" font-size="12.5" fill="#1d4ed8" font-weight="600">FK  conversacion_id : INT</text>
+    <text x="125" y="489" font-size="12.5" fill="#334155">    remitente : VARCHAR(30)</text>
+    <text x="125" y="511" font-size="12.5" fill="#334155">    destinatario : VARCHAR(30)</text>
+    <text x="125" y="533" font-size="12.5" fill="#334155">    contenido : TEXT</text>
+    <text x="125" y="555" font-size="12.5" fill="#334155">    direccion : VARCHAR(15) (entrante | saliente)</text>
+    <text x="125" y="577" font-size="12.5" fill="#334155">    estado_mensaje : VARCHAR(20)</text>
+    <text x="125" y="599" font-size="12.5" fill="#0f766e" font-weight="600">UK  whatsapp_message_id : VARCHAR(150)</text>
+    <text x="125" y="621" font-size="12.5" fill="#1d4ed8" font-weight="600">FK  usuario_id : INT  |  fecha_hora : TIMESTAMPTZ</text>
+    <text x="125" y="641" font-size="11" fill="#64748b">    Estados: Pendiente | Enviado | Entregado | Leído | Fallido</text>
+  </g>
+
+  <!-- TABLA 5: historial_estados -->
+  <g filter="url(#shadow)">
+    <rect x="610" y="385" width="320" height="210" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+    <path d="M610 395 Q610 385 620 385 L920 385 Q930 385 930 395 L930 422 L610 422 Z" fill="#b45309"/>
+    <text x="770" y="409" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">historial_estados</text>
+    <text x="625" y="446" font-size="12.5" font-weight="700" fill="#0f172a">PK  id : SERIAL</text>
+    <text x="625" y="470" font-size="12.5" fill="#1d4ed8" font-weight="600">FK  conversacion_id : INT</text>
+    <text x="625" y="494" font-size="12.5" fill="#334155">    estado_anterior : VARCHAR(20)</text>
+    <text x="625" y="518" font-size="12.5" fill="#334155">    estado_nuevo : VARCHAR(20)</text>
+    <text x="625" y="542" font-size="12.5" fill="#1d4ed8" font-weight="600">FK  usuario_id : INT</text>
+    <text x="625" y="566" font-size="12.5" fill="#334155">    observacion : TEXT</text>
+    <text x="625" y="586" font-size="12.5" fill="#334155">    fecha_hora : TIMESTAMPTZ</text>
+  </g>
+</svg>

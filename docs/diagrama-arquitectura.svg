@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 460" width="1120" height="460" font-family="Segoe UI, Arial, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#334155"/>
+    </marker>
+    <filter id="sh" x="-4%" y="-4%" width="108%" height="108%">
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#0f172a" flood-opacity="0.10"/>
+    </filter>
+  </defs>
+
+  <rect width="1120" height="460" fill="#f8fafc"/>
+  <text x="560" y="36" text-anchor="middle" font-size="22" font-weight="700" fill="#0f172a">Arquitectura del Sistema (Docker Compose + n8n + WhatsApp Cloud API)</text>
+  <text x="560" y="58" text-anchor="middle" font-size="13" fill="#64748b">Flujo bidireccional de mensajería, webhooks HTTPS, automatización y persistencia local</text>
+
+  <!-- CONTENEDOR DOCKER LOCAL -->
+  <rect x="430" y="85" width="490" height="340" rx="14" fill="#eef2ff" stroke="#6366f1" stroke-width="2" stroke-dasharray="8,5"/>
+  <text x="675" y="110" text-anchor="middle" font-size="14" font-weight="700" fill="#4338ca">Entorno Local Docker Compose (red: whatsapp_net)</text>
+
+  <!-- Cliente WhatsApp -->
+  <g filter="url(#sh)">
+    <rect x="30" y="190" width="155" height="95" rx="12" fill="#ffffff" stroke="#10b981" stroke-width="2"/>
+    <text x="107" y="226" text-anchor="middle" font-size="14" font-weight="700" fill="#065f46">Cliente WhatsApp</text>
+    <text x="107" y="248" text-anchor="middle" font-size="12" fill="#475569">Teléfono (+591)</text>
+    <text x="107" y="266" text-anchor="middle" font-size="11" fill="#64748b">Envía y recibe</text>
+  </g>
+
+  <!-- Meta Cloud API -->
+  <g filter="url(#sh)">
+    <rect x="225" y="190" width="165" height="95" rx="12" fill="#ffffff" stroke="#2563eb" stroke-width="2"/>
+    <text x="307" y="224" text-anchor="middle" font-size="14" font-weight="700" fill="#1e40af">Meta Cloud API</text>
+    <text x="307" y="246" text-anchor="middle" font-size="12" fill="#475569">WhatsApp Business</text>
+    <text x="307" y="264" text-anchor="middle" font-size="11" fill="#64748b">Graph API + Webhooks</text>
+  </g>
+
+  <!-- Cloudflared -->
+  <g filter="url(#sh)">
+    <rect x="455" y="132" width="185" height="72" rx="10" fill="#ffffff" stroke="#f59e0b" stroke-width="2"/>
+    <text x="547" y="160" text-anchor="middle" font-size="13.5" font-weight="700" fill="#92400e">Cloudflare Tunnel</text>
+    <text x="547" y="180" text-anchor="middle" font-size="11.5" fill="#475569">Contenedor: mesa_tunnel</text>
+    <text x="547" y="195" text-anchor="middle" font-size="11" fill="#64748b">Endpoint HTTPS público</text>
+  </g>
+
+  <!-- n8n -->
+  <g filter="url(#sh)">
+    <rect x="455" y="245" width="185" height="85" rx="10" fill="#ffffff" stroke="#ec4899" stroke-width="2"/>
+    <text x="547" y="274" text-anchor="middle" font-size="14" font-weight="700" fill="#9d174d">n8n (Workflows)</text>
+    <text x="547" y="294" text-anchor="middle" font-size="11.5" fill="#475569">Contenedor: mesa_n8n :5678</text>
+    <text x="547" y="312" text-anchor="middle" font-size="11" fill="#64748b">Recepción · Envío · Estados</text>
+  </g>
+
+  <!-- PostgreSQL -->
+  <g filter="url(#sh)">
+    <rect x="705" y="132" width="190" height="82" rx="10" fill="#ffffff" stroke="#0284c7" stroke-width="2"/>
+    <text x="800" y="161" text-anchor="middle" font-size="14" font-weight="700" fill="#075985">PostgreSQL 16</text>
+    <text x="800" y="181" text-anchor="middle" font-size="11.5" fill="#475569">Contenedor: mesa_postgres</text>
+    <text x="800" y="198" text-anchor="middle" font-size="11" fill="#64748b">Volumen: postgres_data</text>
+  </g>
+
+  <!-- App Web -->
+  <g filter="url(#sh)">
+    <rect x="705" y="250" width="190" height="85" rx="10" fill="#ffffff" stroke="#059669" stroke-width="2"/>
+    <text x="800" y="278" text-anchor="middle" font-size="14" font-weight="700" fill="#065f46">App Web CRM</text>
+    <text x="800" y="298" text-anchor="middle" font-size="11.5" fill="#475569">Contenedor: mesa_web :3000</text>
+    <text x="800" y="316" text-anchor="middle" font-size="11" fill="#64748b">Node.js + Express + UI</text>
+  </g>
+
+  <!-- Agente -->
+  <g filter="url(#sh)">
+    <rect x="955" y="245" width="135" height="95" rx="12" fill="#ffffff" stroke="#334155" stroke-width="2"/>
+    <text x="1022" y="280" text-anchor="middle" font-size="14" font-weight="700" fill="#0f172a">Agente / Admin</text>
+    <text x="1022" y="301" text-anchor="middle" font-size="12" fill="#475569">Navegador Web</text>
+    <text x="1022" y="319" text-anchor="middle" font-size="11" fill="#64748b">Atención y Dashboard</text>
+  </g>
+
+  <!-- FLECHAS -->
+  <!-- Cliente <-> Meta -->
+  <line x1="185" y1="238" x2="223" y2="238" stroke="#334155" stroke-width="2" marker-end="url(#arrow)" marker-start="url(#arrow)"/>
+  <!-- Meta -> Cloudflared (Webhook HTTPS) -->
+  <path d="M 390 210 L 415 210 L 415 168 L 453 168" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="412" y="155" text-anchor="middle" font-size="10.5" font-weight="600" fill="#b45309">HTTPS</text>
+  <!-- Cloudflared -> n8n -->
+  <line x1="547" y1="204" x2="547" y2="243" stroke="#334155" stroke-width="2" marker-end="url(#arrow)"/>
+  <!-- n8n -> Meta (Envío API) -->
+  <path d="M 455 292 L 307 292 L 307 287" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="380" y="310" text-anchor="middle" font-size="10.5" font-weight="600" fill="#1d4ed8">POST Graph API</text>
+  <!-- n8n -> Postgres -->
+  <path d="M 640 268 L 672 268 L 672 173 L 703 173" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="672" y="160" text-anchor="middle" font-size="10.5" font-weight="600" fill="#075985">SQL</text>
+  <!-- Web <-> Postgres -->
+  <line x1="800" y1="248" x2="800" y2="216" stroke="#334155" stroke-width="2" marker-end="url(#arrow)" marker-start="url(#arrow)"/>
+  <!-- Web -> n8n (Webhook envío) -->
+  <line x1="705" y1="298" x2="642" y2="298" stroke="#334155" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="673" y="314" text-anchor="middle" font-size="10" font-weight="600" fill="#9d174d">Enviar</text>
+  <!-- Agente <-> Web -->
+  <line x1="953" y1="292" x2="897" y2="292" stroke="#334155" stroke-width="2" marker-end="url(#arrow)" marker-start="url(#arrow)"/>
+
+  <!-- Leyenda inferior -->
+  <text x="675" y="405" text-anchor="middle" font-size="11.5" fill="#475569">Persistencia garantizada mediante volúmenes Docker: postgres_data (BD) y n8n_data (workflows/credenciales)</text>
+</svg>

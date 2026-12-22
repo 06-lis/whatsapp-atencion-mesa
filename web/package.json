@@ -1,0 +1,13 @@
+{
+  "name": "whatsapp-atencion-cliente",
+  "version": "1.0.0",
+  "description": "Sistema Web de Gestión de Mensajes y Atención al Cliente mediante WhatsApp Cloud API y n8n",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "pg": "^8.13.1"
+  }
+}
